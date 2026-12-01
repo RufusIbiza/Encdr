@@ -154,66 +154,76 @@ flowchart TD
     subgraph Encdr["2. Encdr Runtime Framework"]
         subgraph InputPipeline["Input Path (Zero-Copy & Lock-Free)"]
             EventChan["Lock-Free Event Channel\n(crossbeam-channel)"]
-            StateEngines["Hardware State Engines\n(Encoder ERP/Wrap16, Pad Hysteresis, Jog Platter)"]
-            PacketParser["Data-Driven Packet Parser\n(Bit unpacking & field normalization)"]
-            UsbRead["USB Read Engine\n(nusb async queue)"]
+            StateEngines["Hardware State Engines\n(Encoders, Pad Velocity/Hysteresis, Jog Platters)"]
+            PacketParser["Data-Driven Packet Parser\n(Bit Unpacking & Normalization)"]
 
-            EventChan --- StateEngines
-            StateEngines --- PacketParser
-            PacketParser --- UsbRead
+            PacketParser --> StateEngines
+            StateEngines --> EventChan
         end
 
-        subgraph Registry["Descriptor Registry"]
-            JsonDescriptors["Data-Driven JSON Descriptors\n(Endpoints, Reports, Quirks, Layouts)"]
+        subgraph Registry["Descriptor Registry & Lifecycle"]
+            JsonDescriptors["JSON Device Descriptors\n(Endpoints, Reports, Quirks, LEDs, Screens)"]
+            Hotplug["Hotplug & Lifecycle\n(Auto-Reconnect, Clean Exit Screensaver & LED Clear)"]
         end
 
         subgraph OutputPipeline["Output & Display Pipeline"]
-            LedEngine["LED & Matrix Subsystem\n(NI RGB palette, 7-segment, Jog rings)"]
+            LedEngine["LED & Feedback Subsystem\n(NI RGB Palette, 7-Segment, Jog Rings, Light Guides, Haptic)"]
 
             subgraph ScreenPipeline["Screen Pipeline"]
                 EncdrView["encdr-view (Optional)\nOffscreen WebView (HTML/Canvas/SVG)"]
-                EncdrSkia["encdr-skia (Optional)\nGPU-Accelerated Skia 2D Canvas (Vulkan)"]
+                EncdrSkia["encdr-skia (Optional)\nSkia 2D Canvas (Vulkan GPU)"]
                 RawPixels["Raw Pixel Buffers (RGBA8888)"]
-                GpuCompute["wgpu GPU Compute Pipeline\nFormat Conversion (BGR565 / Mono / Gray5)\nGPU Frame Diffing & Dirty Rect Extraction"]
+                GpuCompute["GPU Compute (wgpu) / CPU Fallback\nFormat Conversion (BGR565 / Mono / Gray5)\nFrame Diffing & Dirty Rect Extraction"]
+                ScreenProto["Screen Protocol & Compression\nNI RLE Compression (40-80% Bandwidth Reduction)\nBulk Blit Packetizer"]
 
-                EncdrView -->|"Render / Snapshot"| GpuCompute
+                EncdrView -->|"Snapshot"| GpuCompute
                 EncdrSkia -->|"Render / Readback"| GpuCompute
                 RawPixels --> GpuCompute
+                GpuCompute -->|"Dirty Rects"| ScreenProto
             end
+        end
 
-            subgraph OdrSubsystem["ODR & DAW Remote Subsystem"]
-                OdrFramer["ODR RPC Framer\n(MsgPack-RPC Models & Assets)"]
-                DawCtrl["DAW Remote Controller\n(MIDI Ch 16 & SysEx Protocol)"]
-            end
+        subgraph Transport["Cross-Platform Transport Layer"]
+            UsbTransport["Direct USB (nusb)\nAsync Interrupt & Bulk I/O"]
+            HidTransport["OS HID Fallback (hidapi)\nmacOS & Windows HID Control"]
+            NiService["NI Hardware Service IPC\nWindows Named Pipes / macOS CFMessagePort\n(Coexists with NI Software + Instance Switching)"]
         end
     end
 
     subgraph Hardware["3. Native Instruments Hardware"]
-        PhysicalInputs["Physical Controls & Sensors\n(Buttons, Encoders, Faders, Velocity Pads, Platter Sensors)"]
-        PhysicalOutputs["LEDs & Indicators\n(Button LEDs, Light Guides, 7-Segments, Jog LED Rings)"]
-        Displays["Displays\n(Dual BGR565, ST7529 Gray, 1-bit OLED, Mk3 ODR Glass Screen)"]
+        PhysicalInputs["Physical Controls & Sensors\n(Buttons, Encoders, Faders, Velocity Pads, Touchstrips, Platters)"]
+        PhysicalOutputs["LEDs & Feedback\n(Button LEDs, RGB Pads, Light Guides, 7-Segments, Jog Rings, Haptics)"]
+        Displays["Displays\n(Dual BGR565, ST7529 Grayscale, 1-Bit OLED)"]
     end
 
-    %% Consumer downward to Encdr
-    App -->|"Polls Events via try_recv"| EventChan
-    App -->|"Sends LED / Ring / 7-Seg Values"| LedEngine
-    App -->|"Submits HTML Content"| EncdrView
-    App -->|"Draws 2D Vector Graphics"| EncdrSkia
-    App -->|"Submits Pixel Buffers"| RawPixels
-    App -->|"Sends ODR Parameter Models & Assets"| OdrFramer
-    App -->|"Sends Mixer / Transport / SysEx"| DawCtrl
+    %% Consumer <-> Encdr
+    EventChan -->|"Events via try_recv"| App
+    App -->|"LED / Ring / 7-Seg / Haptic"| LedEngine
+    App -->|"HTML / JS"| EncdrView
+    App -->|"2D Vector Draw"| EncdrSkia
+    App -->|"RGBA Pixels"| RawPixels
 
-    %% Descriptors
-    JsonDescriptors -.->|"Defines Layouts & Encodings"| PacketParser
-    JsonDescriptors -.->|"Defines Endpoints & Buffers"| LedEngine
-    JsonDescriptors -.->|"Defines Dimensions & Formats"| GpuCompute
+    %% Descriptors & Hotplug
+    JsonDescriptors -.->|"Layouts & Encodings"| PacketParser
+    JsonDescriptors -.->|"Endpoints & Levels"| LedEngine
+    JsonDescriptors -.->|"Dimensions & Formats"| GpuCompute
+    Hotplug -.->|"Connect / Disconnect"| Transport
 
-    %% Encdr downward to Hardware
-    UsbRead -->|"Polls Interrupt IN Endpoints"| PhysicalInputs
-    LedEngine -->|"Writes USB Interrupt / Feature Reports"| PhysicalOutputs
-    GpuCompute -->|"Transfers USB Bulk Blits"| Displays
-    OdrFramer -->|"Transfers USB Bulk OUT 0x03"| Displays
-    DawCtrl -->|"Transfers DAW MIDI / SysEx"| Displays
+    %% Input flow (Hardware -> Transport -> Input Pipeline)
+    PhysicalInputs -->|"Interrupt IN"| UsbTransport
+    PhysicalInputs -->|"HID Input Reports"| HidTransport
+    UsbTransport --> PacketParser
+    HidTransport --> PacketParser
+
+    %% Output flow (Output Pipeline -> Transport -> Hardware)
+    LedEngine --> UsbTransport
+    LedEngine --> HidTransport
+    ScreenProto -->|"Compressed / Raw Blits"| UsbTransport
+    ScreenProto -->|"Service-Routed Blits"| NiService
+    UsbTransport -->|"Interrupt / Feature Reports"| PhysicalOutputs
+    HidTransport -->|"HID Output Reports"| PhysicalOutputs
+    UsbTransport -->|"USB Bulk OUT"| Displays
+    NiService -->|"NI Service IPC"| Displays
 ```
 
 ## Documentation
