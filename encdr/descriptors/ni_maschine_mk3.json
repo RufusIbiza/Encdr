@@ -887,22 +887,34 @@
         {
           "type": "indexed",
           "name": "encoder_up",
-          "offset": 58
+          "offset": 58,
+          "backlight_value": 69,
+          "dim_value": 70,
+          "bright_value": 71
         },
         {
           "type": "indexed",
           "name": "encoder_left",
-          "offset": 59
+          "offset": 59,
+          "backlight_value": 69,
+          "dim_value": 70,
+          "bright_value": 71
         },
         {
           "type": "indexed",
           "name": "encoder_right",
-          "offset": 60
+          "offset": 60,
+          "backlight_value": 69,
+          "dim_value": 70,
+          "bright_value": 71
         },
         {
           "type": "indexed",
           "name": "encoder_down",
-          "offset": 61
+          "offset": 61,
+          "backlight_value": 69,
+          "dim_value": 70,
+          "bright_value": 71
         }
       ]
     },

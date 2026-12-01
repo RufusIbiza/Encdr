@@ -601,7 +601,7 @@ Convenience constructor returning `LedValue::Off` for $0$, or `LedValue::Single(
 #### `pub fn to_ni_palette_byte(r: u8, g: u8, b: u8) -> u8`
 Maps an 8-bit RGB color to the Native Instruments packed 1-byte hardware palette format used by Maschine Mk3, Maschine Mikro Mk3, and Komplete Kontrol Mk2:
 - `0x00`: Off
-- Bits 7..2: Palette color index (1..17: Red, Orange, Amber, Yellow, Green, Mint, Cyan, Blue, Indigo, Violet, Magenta, Crimson, White, etc.)
+- Bits 7..2: Palette color index (1..17), listed with every byte value in the [NI LED Colour Palette](ni_palette.md)
 - Bits 1..0: 2-bit intensity level (0..3)
 
 ```rust
@@ -617,7 +617,7 @@ When `LedValue::Backlight`, `LedValue::Dim`, or `LedValue::Bright` is dispatched
   - **`nhl2`** (Mikro Mk3, KK Mk2/Mk3, X1 Mk3): Inverted active-low comparator where `Dim` emits `228` (`0xE4`) and `Bright` emits `158` (`0x9E`).
   - Descriptors can also declare explicit `backlight_value`, `dim_value`, and `bright_value` overrides per LED group.
 - **RGB LEDs:** `Backlight` emits `(20, 20, 20)`, `Dim` emits `(64, 64, 64)`, `Bright` emits `(255, 255, 255)`.
-- **Indexed Palette LEDs:** `Backlight` emits `(17 << 2) | 0` (backlight white), `Dim` emits `(17 << 2) | 1` (dim white), `Bright` emits `(17 << 2) | 3` (bright white).
+- **Indexed Palette LEDs:** by default `Backlight` emits `(17 << 2) | 0`, `Dim` emits `(17 << 2) | 1`, `Bright` emits `(17 << 2) | 3` (all white). A descriptor can override these per LED, because the [white levels](ni_palette.md#white) are not in brightness order on the Mk3.
 
 ---
 

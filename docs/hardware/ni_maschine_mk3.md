@@ -322,75 +322,79 @@ The controller decodes button LED bytes using a linear 7-bit protocol (`0..127`)
   - Bright (active) $\rightarrow 0\text{x}7\text{F} = 127$ (`LedValue::Bright`)
   - Always use `LedValue::Backlight`, `LedValue::Dim`, `LedValue::Bright`, or direct `LedValue::Single(val)`.
 
-#### Sampling Button (Palette LED)
-`sampling` is an `indexed` LED: its byte is an NI palette value, `(colour << 2) | intensity`, not a PWM level. Measured on hardware (values 0–131):
+#### Sampling Button and 4D Encoder Direction LEDs (Palette LEDs)
+`sampling`, `encoder_up`, `encoder_left`, `encoder_right` and `encoder_down` are `indexed` LEDs: the byte is a palette value, not a PWM level. See the [NI LED Colour Palette](../ni_palette.md) for every byte from 0 to 127.
 
-| Bytes | Colour |
-| :--- | :--- |
-| 0–3 | Off |
-| 4–67 | Colours 1–16, four intensities each. As seen on this LED, in order: red, orange, yellow (colours 3–5), lime, green, teal, light blue, indigo, navy, purple, fuchsia, pink, dark red (colours 15–16) |
-| 68–127 | White; the four intensities repeat every four bytes |
+The white levels run 69, 68, 70, 71 from dimmest, so the descriptor sets `backlight_value` 69, `dim_value` 70 and `bright_value` 71 for these five LEDs.
 
-The white intensities are not in brightness order: from dimmest they are 69, 68, 70, 71. The descriptor therefore sets `backlight_value` 69, `dim_value` 70 and `bright_value` 71 for this LED. Byte 68 looks as bright as a single-colour button at 20. Pass `LedValue::Rgb` for a colour; `LedValue::Single(val)` writes the palette byte as it is.
+| Name            | Offset | Type      | Description                     |
+| --------------- | ------ | --------- | ------------------------------- |
+| `channel`       | 0      | `single`  | Channel button                  |
+| `plugin`        | 1      | `single`  | Plugin button                   |
+| `arranger`      | 2      | `single`  | Arranger button                 |
+| `mixer`         | 3      | `single`  | Mixer button                    |
+| `browser`       | 4      | `single`  | Browser button                  |
+| `sampling`      | 5      | `indexed` | Sampling button                 |
+| `arrow_left`    | 6      | `single`  | Left arrow button               |
+| `arrow_right`   | 7      | `single`  | Right arrow button              |
+| `file`          | 8      | `single`  | File button                     |
+| `settings`      | 9      | `single`  | Settings button                 |
+| `auto`          | 10     | `single`  | Auto button                     |
+| `macro`         | 11     | `single`  | Macro button                    |
+| `top_1`         | 12     | `single`  | Top button 1 (leftmost)         |
+| `top_2`         | 13     | `single`  | Top button 2                    |
+| `top_3`         | 14     | `single`  | Top button 3                    |
+| `top_4`         | 15     | `single`  | Top button 4                    |
+| `top_5`         | 16     | `single`  | Top button 5                    |
+| `top_6`         | 17     | `single`  | Top button 6                    |
+| `top_7`         | 18     | `single`  | Top button 7                    |
+| `top_8`         | 19     | `single`  | Top button 8 (rightmost)        |
+| `volume`        | 20     | `single`  | Volume button                   |
+| `swing`         | 21     | `single`  | Swing button                    |
+| `note_repeat`   | 22     | `single`  | Note Repeat button              |
+| `tempo`         | 23     | `single`  | Tempo button                    |
+| `lock`          | 24     | `single`  | Lock button                     |
+| `pitch`         | 25     | `single`  | Pitch button                    |
+| `mod`           | 26     | `single`  | Mod button                      |
+| `perform`       | 27     | `single`  | Perform button                  |
+| `notes`         | 28     | `single`  | Notes button                    |
+| `group_a`       | 29     | `indexed` | Group A button                  |
+| `group_b`       | 30     | `indexed` | Group B button                  |
+| `group_c`       | 31     | `indexed` | Group C button                  |
+| `group_d`       | 32     | `indexed` | Group D button                  |
+| `group_e`       | 33     | `indexed` | Group E button                  |
+| `group_f`       | 34     | `indexed` | Group F button                  |
+| `group_g`       | 35     | `indexed` | Group G button                  |
+| `group_h`       | 36     | `indexed` | Group H button                  |
+| `restart`       | 37     | `single`  | Restart button                  |
+| `erase`         | 38     | `single`  | Erase button                    |
+| `tap`           | 39     | `single`  | Tap button                      |
+| `follow`        | 40     | `single`  | Follow button                   |
+| `play`          | 41     | `single`  | Play button                     |
+| `rec`           | 42     | `single`  | Rec button                      |
+| `stop`          | 43     | `single`  | Stop button                     |
+| `shift`         | 44     | `single`  | Shift button                    |
+| `fixed_vel`     | 45     | `single`  | Fixed Velocity button           |
+| `pad_mode`      | 46     | `single`  | Pad Mode button                 |
+| `keyboard`      | 47     | `single`  | Keyboard button                 |
+| `chords`        | 48     | `single`  | Chords button                   |
+| `step`          | 49     | `single`  | Step button                     |
+| `scene`         | 50     | `single`  | Scene button                    |
+| `pattern`       | 51     | `single`  | Pattern button                  |
+| `events`        | 52     | `single`  | Events button                   |
+| `variations`    | 53     | `single`  | Variations button               |
+| `duplicate`     | 54     | `single`  | Duplicate button                |
+| `select`        | 55     | `single`  | Select button                   |
+| `solo`          | 56     | `single`  | Solo button                     |
+| `mute`          | 57     | `single`  | Mute button                     |
+| `encoder_up`    | 58     | `indexed` | 4D encoder direction LED, up    |
+| `encoder_left`  | 59     | `indexed` | 4D encoder direction LED, left  |
+| `encoder_right` | 60     | `indexed` | 4D encoder direction LED, right |
+| `encoder_down`  | 61     | `indexed` | 4D encoder direction LED, down  |
 
-| Name                 | Offset | Description                          |
-| -------------------- | ------ | ------------------------------------ |
-| `top_0`              | 0      | Top button 1 (leftmost)              |
-| `top_1`              | 1      | Top button 2                         |
-| `top_2`              | 2      | Top button 3                         |
-| `top_3`              | 3      | Top button 4                         |
-| `top_4`              | 4      | Top button 5                         |
-| `top_5`              | 5      | Top button 6                         |
-| `top_6`              | 6      | Top button 7                         |
-| `top_7`              | 7      | Top button 8 (rightmost)             |
-| `channel`            | 8      | Channel button                       |
-| `plugin`             | 9      | Plugin button                        |
-| `arranger`           | 10     | Arranger button                      |
-| `mixer`              | 11     | Mixer button                         |
-| `browser`            | 12     | Browser button                       |
-| `sampling`           | 13     | Sampling button (HSV color)          |
-| `arrow_left`         | 14     | Left arrow button                    |
-| `arrow_right`        | 15     | Right arrow button                   |
-| `file`               | 16     | File button                          |
-| `settings`           | 17     | Settings button                      |
-| `auto`               | 18     | Auto button                          |
-| `macro`              | 19     | Macro button                         |
-| `encoder_main_up`    | 20     | Main encoder D-pad up (HSV color)    |
-| `encoder_main_left`  | 21     | Main encoder D-pad left (HSV color)  |
-| `encoder_main_right` | 22     | Main encoder D-pad right (HSV color) |
-| `encoder_main_down`  | 23     | Main encoder D-pad down (HSV color)  |
-| `notes`              | 24     | Notes button                         |
-| `volume`             | 25     | Volume button                        |
-| `swing`              | 26     | Swing button                         |
-| `tempo`              | 27     | Tempo button                         |
-| `note_repeat`        | 28     | Note Repeat button                   |
-| `lock`               | 29     | Lock button                          |
-| `pitch`              | 30     | Pitch button                         |
-| `mod`                | 31     | Mod button                           |
-| `perform`            | 32     | Perform button                       |
-| `pad_mode`           | 33     | Pad Mode button                      |
-| `keyboard`           | 34     | Keyboard button                      |
-| `chords`             | 35     | Chords button                        |
-| `step`               | 36     | Step button                          |
-| `fixed_vel`          | 37     | Fixed Velocity button                |
-| `scene`              | 38     | Scene button                         |
-| `pattern`            | 39     | Pattern button                       |
-| `events`             | 40     | Events button                        |
-| `variations`         | 41     | Variations button                    |
-| `duplicate`          | 42     | Duplicate button                     |
-| `select`             | 43     | Select button                        |
-| `solo`               | 44     | Solo button                          |
-| `mute`               | 45     | Mute button                          |
-| `restart`            | 46     | Restart button                       |
-| `erase`              | 47     | Erase button                         |
-| `tap`                | 48     | Tap button                           |
-| `follow`             | 49     | Follow button                        |
-| `play`               | 50     | Play button                          |
-| `rec`                | 51     | Rec button                           |
-| `stop`               | 52     | Stop button                          |
-| `shift`              | 53     | Shift button                         |
+Offsets are relative to the first byte after the `0x80` prefix, as in [`ni_maschine_mk3.json`](../../encdr/descriptors/ni_maschine_mk3.json).
 
-**Note:** Group buttons A-H (`group_a`..`group_h`) and encoder directional buttons (`encoder_up`, `encoder_left`, `encoder_right`, `encoder_down`) use Native Instruments' 1-byte packed color encoding rather than simple monochrome brightness. Setting them via `LedValue::Rgb { r, g, b }` automatically maps to the closest NI hardware palette color.
+`single` LEDs take a brightness level. `indexed` LEDs (`sampling`, `group_a`–`group_h` and the 4D encoder direction LEDs) take an [NI palette byte](../ni_palette.md); setting them via `LedValue::Rgb { r, g, b }` maps to the closest palette colour.
 
 ### Pad & Touchstrip LEDs (prefix `0x81`)
 
@@ -404,7 +408,7 @@ Report `0x81` controls the 25 touchstrip LEDs and 16 RGB Pad LEDs. The report pa
 Each pad is controlled by a **single byte** that packs the palette color and 2-bit intensity:
 
 - `0x00`: Pad LED off
-- **Bits 7..2:** Palette color ID (`1..17`, where 1 = Red, 5 = Yellow, 7 = Green, 9 = Cyan, 11 = Blue, 13 = Magenta, 17 = White)
+- **Bits 7..2:** Palette color ID (`1..17`, where 1 = Red, 5 = Yellow, 7 = Green, 9 = Cyan, 11 = Blue, 14 = Magenta, 17 = White; full table in [NI LED Colour Palette](../ni_palette.md))
 - **Bits 1..0:** Intensity level (`0..3`, where 0 is dimmest and 3 is full brightness)
 
 Formula: `packed_byte = (color_id << 2) | (intensity & 0x03)`

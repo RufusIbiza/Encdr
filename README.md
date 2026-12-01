@@ -99,6 +99,7 @@ Awesome! Please share it with the community by posting in the ['Show and Tell'](
 ### Projects made using Encdr
 - **[encdr-maschine-bitwig](https://github.com/RufusIbiza/encdr-maschine-bitwig)** - A Bitwig Studio controller script for the Maschine Mk3. My hope is to eventually implement as many of the exposed functions of Bitwig as possible.
 - **[S4MK3-HID-MIDI-Bridge](https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE)** - Native Instruments S4MK3 HID → MIDI Bridge. Allows use of the S4 mk3 in other DJ software, and comes with a mapping for Algoriddim DJay. 
+- **[MaschineDoom](https://github.com/RufusIbiza/MaschineDoom)** - Made so that the answer to the age-old question "can it run Doom" is an emphatic YES.
 
 ## Quick Start
 
@@ -144,47 +145,77 @@ fn main() {
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    subgraph Consumer["1. Consumer Application (e.g. Bitwig / Custom DAW / VJ App)"]
+        App["Application Logic\n(Receives Events, Drives Controller State)"]
+    end
+
+    subgraph Encdr["2. Encdr Runtime Framework"]
+        subgraph InputPipeline["Input Path (Zero-Copy & Lock-Free)"]
+            EventChan["Lock-Free Event Channel\n(crossbeam-channel)"]
+            StateEngines["Hardware State Engines\n(Encoder ERP/Wrap16, Pad Hysteresis, Jog Platter)"]
+            PacketParser["Data-Driven Packet Parser\n(Bit unpacking & field normalization)"]
+            UsbRead["USB Read Engine\n(nusb async queue)"]
+
+            EventChan --- StateEngines
+            StateEngines --- PacketParser
+            PacketParser --- UsbRead
+        end
+
+        subgraph Registry["Descriptor Registry"]
+            JsonDescriptors["Data-Driven JSON Descriptors\n(Endpoints, Reports, Quirks, Layouts)"]
+        end
+
+        subgraph OutputPipeline["Output & Display Pipeline"]
+            LedEngine["LED & Matrix Subsystem\n(NI RGB palette, 7-segment, Jog rings)"]
+
+            subgraph ScreenPipeline["Screen Pipeline"]
+                EncdrView["encdr-view (Optional)\nOffscreen WebView (HTML/Canvas/SVG)"]
+                EncdrSkia["encdr-skia (Optional)\nGPU-Accelerated Skia 2D Canvas (Vulkan)"]
+                RawPixels["Raw Pixel Buffers (RGBA8888)"]
+                GpuCompute["wgpu GPU Compute Pipeline\nFormat Conversion (BGR565 / Mono / Gray5)\nGPU Frame Diffing & Dirty Rect Extraction"]
+
+                EncdrView -->|"Render / Snapshot"| GpuCompute
+                EncdrSkia -->|"Render / Readback"| GpuCompute
+                RawPixels --> GpuCompute
+            end
+
+            subgraph OdrSubsystem["ODR & DAW Remote Subsystem"]
+                OdrFramer["ODR RPC Framer\n(MsgPack-RPC Models & Assets)"]
+                DawCtrl["DAW Remote Controller\n(MIDI Ch 16 & SysEx Protocol)"]
+            end
+        end
+    end
+
+    subgraph Hardware["3. Native Instruments Hardware"]
+        PhysicalInputs["Physical Controls & Sensors\n(Buttons, Encoders, Faders, Velocity Pads, Platter Sensors)"]
+        PhysicalOutputs["LEDs & Indicators\n(Button LEDs, Light Guides, 7-Segments, Jog LED Rings)"]
+        Displays["Displays\n(Dual BGR565, ST7529 Gray, 1-bit OLED, Mk3 ODR Glass Screen)"]
+    end
+
+    %% Consumer downward to Encdr
+    App -->|"Polls Events via try_recv"| EventChan
+    App -->|"Sends LED / Ring / 7-Seg Values"| LedEngine
+    App -->|"Submits HTML Content"| EncdrView
+    App -->|"Draws 2D Vector Graphics"| EncdrSkia
+    App -->|"Submits Pixel Buffers"| RawPixels
+    App -->|"Sends ODR Parameter Models & Assets"| OdrFramer
+    App -->|"Sends Mixer / Transport / SysEx"| DawCtrl
+
+    %% Descriptors
+    JsonDescriptors -.->|"Defines Layouts & Encodings"| PacketParser
+    JsonDescriptors -.->|"Defines Endpoints & Buffers"| LedEngine
+    JsonDescriptors -.->|"Defines Dimensions & Formats"| GpuCompute
+
+    %% Encdr downward to Hardware
+    UsbRead -->|"Polls Interrupt IN Endpoints"| PhysicalInputs
+    LedEngine -->|"Writes USB Interrupt / Feature Reports"| PhysicalOutputs
+    GpuCompute -->|"Transfers USB Bulk Blits"| Displays
+    OdrFramer -->|"Transfers USB Bulk OUT 0x03"| Displays
+    DawCtrl -->|"Transfers DAW MIDI / SysEx"| Displays
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     Consumer App (e.g. Bitwig)                  │
-│                                                                 │
-│  ← Receives: named events (button, slider, encoder, touch)      │
-│  → Sends:    LED state, screen content (HTML, Skia, or raw px)  │
-└──────────────┬──────────────────────────────┬───────────────────┘
-               │                              │
-       ┌───────▼───────┐            ┌─────────▼──────────────────┐
-       │  Input Path   │            │   Output Path              │
-       │               │            │                            │
-       │  USB read     │            │  ┌───────────────────────┐ │
-       │  → parse      │            │  │ encdr-view (optional) │ │
-       │  → normalize  │            │  │ Offscreen WebView     │ │
-       │  → emit event │            │  │ HTML/CSS/Canvas → px  │ │
-       │  (lock-free)  │            │  └──────────┬────────────┘ │
-       │               │            │  ┌──────────▼────────────┐ │
-       │               │            │  │ encdr-skia (optional) │ │
-       │               │            │  │ Skia 2D Canvas (GPU)  │ │
-       │               │            │  │ Vulkan Ganesh → px    │ │
-       │               │            │  └──────────┬────────────┘ │
-       │               │            │             │ OR raw pixels│
-       └───────────────┘            │  ┌──────────▼────────────┐ │
-               │                    │  │ encdr::screen (wgpu)  │ │
-               │                    │  │ Fused VRAM GPU pass:  │ │
-               │                    │  │ conv → diff → extract │ │
-               │                    │  │ (1 submit, 1 poll)    │ │
-               │                    │  └──────────┬────────────┘ │
-               │                    │        USB bulk write      │
-               │                    └─────────────┬──────────────┘
-               │                                  │
-       ┌───────▼──────────────────────────────────▼───────────┐
-       │            Device Instance (data-driven)             │
-       │         Loaded from JSON device descriptor           │
-       └──────────────────────┬───────────────────────────────┘
-                              │
-                     ┌────────▼────────┐
-                     │   USB Transport │
-                     │     (nusb)      │
-                     └─────────────────┘
-```
+
 ## Documentation
 
 ### Getting Started with Encdr
@@ -192,6 +223,8 @@ fn main() {
 - [API Reference](docs/api_reference.md) — complete programmer reference for all types, functions, and methods
 - [Usage Guide](docs/usage.md) — comprehensive usage guide
 - [Examples Guide](examples/README.md) — complete directory of hardware examples, screen tests, and diagnostic utilities
+- [NI LED Colour Palette](docs/ni_palette.md) — every colour and intensity byte for palette-based LEDs on NI hardware
+- [Workspace Structure](docs/workspace_structure.md) — layout of crates, device descriptors, examples, and documentation
 
 ### Hardware Reference
 - [NI Kontrol D2](docs/hardware/ni_kontrol_d2.md)
@@ -250,99 +283,6 @@ fn main() {
 | NI Komplete Kontrol S-Mk2 | `17cc:1610/20/30` | Implemented | 28 buttons, 9 encoders, pitch/mod wheels, touchstrip | 20 singles, Light Guide (RGB per-key)       | 2x 480x272 BGR565 |
 | NI Komplete Kontrol S-Mk3 | `17cc:2100/10/20` | Preliminary | Keybed (49/61/88 keys), 4D encoder, touchstrip, high-res encoders | Light Guide RGB strips, RGB button backlights | Full-color wide LCD |
 
-## Workspace Structure
-
-```
-encdr/
-├── encdr/                  Core crate
-│   ├── descriptors/        Built-in JSON device descriptors
-│   │   ├── ni_komplete_kontrol_s25_mk1.json
-│   │   ├── ni_komplete_kontrol_s49_mk1.json
-│   │   ├── ni_komplete_kontrol_s49_mk2.json
-│   │   ├── ni_komplete_kontrol_s49_mk3.json
-│   │   ├── ni_komplete_kontrol_s61_mk1.json
-│   │   ├── ni_komplete_kontrol_s61_mk2.json
-│   │   ├── ni_komplete_kontrol_s61_mk3.json
-│   │   ├── ni_komplete_kontrol_s88_mk1.json
-│   │   ├── ni_komplete_kontrol_s88_mk2.json
-│   │   ├── ni_komplete_kontrol_s88_mk3.json
-│   │   ├── ni_kontrol_d2.json
-│   │   ├── ni_kontrol_f1.json
-│   │   ├── ni_kontrol_s2_mk1.json
-│   │   ├── ni_kontrol_s2_mk2.json
-│   │   ├── ni_kontrol_s4_mk2.json
-│   │   ├── ni_kontrol_s4_mk3.json
-│   │   ├── ni_kontrol_s5.json
-│   │   ├── ni_kontrol_s8.json
-│   │   ├── ni_kontrol_x1_mk1.json
-│   │   ├── ni_kontrol_x1_mk2.json
-│   │   ├── ni_kontrol_z1.json
-│   │   ├── ni_kontrol_z2.json
-│   │   ├── ni_maschine_jam.json
-│   │   ├── ni_maschine_mikro_mk1.json
-│   │   ├── ni_maschine_mikro_mk2.json
-│   │   ├── ni_maschine_mikro_mk3.json
-│   │   ├── ni_maschine_mk1.json
-│   │   ├── ni_maschine_mk2.json
-│   │   ├── ni_maschine_mk3.json
-│   │   ├── ni_maschine_plus.json
-│   │   ├── ni_maschine_studio.json
-│   │   └── ni_traktor_kontrol_x1_mk3.json
-│   └── src/
-│       ├── lib.rs          Encdr facade + public API
-│       ├── core/           Event types, descriptor model, LED types, errors
-│       ├── device/         Packet parser, encoder state, LED builder, hooks
-│       ├── screen/         GPU pipeline, format conversion, frame diff, protocol
-│       └── usb/            Device thread, hotplug, transport
-│
-├── encdr-view/             WebView screen renderer (Linux, macOS, Windows)
-│   └── src/
-│       ├── lib.rs          ScreenView public API
-│       ├── bridge.rs       Rust ↔ JS message passing
-│       ├── webview.rs      Linux: GTK + WebKitGTK offscreen WebView
-│       ├── capture.rs      Linux: pixel capture via WebKit snapshot
-│       ├── webview_macos.rs  macOS: tao + wry offscreen WebView
-│       ├── capture_macos.rs  macOS: pixel capture via WKWebView takeSnapshot
-│       ├── webview_windows.rs  Windows: tao + wry offscreen WebView
-│       └── capture_windows.rs  Windows: pixel capture via WebView2 CapturePreview
-│
-├── examples/               Collection of examples organized by controller
-│   ├── komplete_kontrol/   Komplete Kontrol Mk1, Mk2 & Mk3 examples (e.g. kk_mk1_vegas, kk_mk2_vegas)
-│   ├── kontrol_d2/         D2 examples (e.g. d2_screen_test, d2_vegas)
-│   ├── kontrol_f1/         F1 examples (e.g. f1_vegas)
-│   ├── kontrol_s2/         S2 Mk1 & Mk2 examples (e.g. s2_mk1_vegas, s2_mk2_vegas)
-│   ├── kontrol_s4/         S4 Mk2 & Mk3 examples (e.g. s4_mk2_vegas, s4_mk3_vegas)
-│   ├── kontrol_s5/         S5 examples (e.g. s5_vegas)
-│   ├── kontrol_s8/         S8 examples (e.g. s8_monitor, s8_screen_test, s8_vegas)
-│   ├── kontrol_x1_mk1/     X1 Mk1 examples (e.g. x1_mk1_vegas)
-│   ├── kontrol_x1_mk2/     X1 Mk2 examples (e.g. x1_mk2_vegas)
-│   ├── kontrol_x1_mk3/     X1 Mk3 examples (e.g. x1_mk3_test)
-│   ├── kontrol_z1/         Z1 examples (e.g. z1_vegas)
-│   ├── kontrol_z2/         Z2 examples (e.g. z2_vegas)
-│   ├── maschine_jam/       Maschine Jam examples (e.g. jam_scroller)
-│   ├── maschine_mikro/     Maschine Mikro Mk1, Mk2, Mk3 examples (e.g. mikro_mk1/mk2/mk3_vegas)
-│   ├── maschine_mk1/       Maschine Mk1 examples (e.g. mk1_vegas)
-│   ├── maschine_mk2/       Maschine Mk2 examples (e.g. mk2_vegas)
-│   ├── maschine_mk3/       Maschine Mk3 examples (e.g. mk3_screen_test, mk3_vegas, pad_response)
-│   ├── maschine_plus/      Maschine Plus examples (e.g. plus_vegas)
-│   ├── maschine_studio/    Maschine Studio examples (e.g. studio_vegas)
-│   ├── mixer/              Mixer and LED testing examples
-│   └── utils/              General utilities (e.g. probe, monitor)
-│
-├── s8_discovery/           Scripts used during the mapping of the S8 HID address space (experimental)
-│
-├── screens/                HTML screen templates
-│   ├── d2_controls.html    D2 control visualizer (DOM/SVG)
-│   ├── mk3_left.html       Mk3 left screen (Canvas)
-│   └── mk3_right.html      Mk3 right screen (Canvas)
-│
-└── docs/                   Detailed documentation
-    ├── usage.md            How to use the crate
-    ├── quickstart.md       Step-by-step tutorial
-    ├── api_reference.md    Complete API reference
-    └── hardware/           Hardware reference documents for all supported devices
-```
-
 ## Dependencies
 
 | Purpose                 | Crate                      | Why                                      |
@@ -366,6 +306,10 @@ encdr/
 | PNG decode (Windows)    | `png`                      | Decode CapturePreview PNG output to RGBA |
 
 ## Changelog
+
+### Unreleased
+- **Maschine Mk3 4D Encoder Direction LED Levels**: `encoder_up`, `encoder_left`, `encoder_right` and `encoder_down` follow the same colour and brightness sequence as `sampling` across bytes 0–127, so `ni_maschine_mk3.json` now sets `backlight_value` 69, `dim_value` 70 and `bright_value` 71 on them. `LedValue::Dim` was previously darker than `LedValue::Backlight` on these LEDs.
+- **NI LED Colour Palette Reference**: Added [`docs/ni_palette.md`](docs/ni_palette.md), listing every palette byte with its colour name, RGB match and measured appearance. Corrected the colour ID list in the API reference and the magenta ID in the Mk3 hardware doc.
 
 ### v0.9.11
 - **Maschine Mk3 Sampling Button LED Fix**:

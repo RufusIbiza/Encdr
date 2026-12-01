@@ -206,6 +206,8 @@ Formula: `packed_byte = (color_id << 2) | (intensity & 0x03)`
 
 ##### Hardware Color Palette:
 
+Byte values and measured appearance are in the [NI LED Colour Palette](../ni_palette.md).
+
 | Color ID | Name                 | Color ID | Name           |
 | -------- | -------------------- | -------- | -------------- |
 | 1        | Red                  | 10       | Sky Blue       |
