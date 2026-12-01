@@ -147,83 +147,48 @@ fn main() {
 
 ```mermaid
 flowchart TD
-    subgraph Consumer["1. Consumer Application (e.g. Bitwig / Custom DAW / VJ App)"]
-        App["Application Logic\n(Receives Events, Drives Controller State)"]
+    App["Consumer App\n(Bitwig · Custom DAW · VJ · Tool)"]
+
+    subgraph Encdr["Encdr Runtime"]
+        subgraph Input["Input Path (Lock-Free)"]
+            EventChan["Event Channel\n(crossbeam-channel)"]
+            Parser["Packet Parser & State Engines\n(Encoders · Pads · Platters)"]
+            Parser --> EventChan
+        end
+
+        subgraph LEDs["LED & Feedback"]
+            LedEngine["LED & Haptic Builder\n(NI Palette · 7-Seg · Rings · Light Guide)"]
+        end
+
+        subgraph Screen["Screen Pipeline"]
+            Sources["Screen Sources\n(encdr-view WebView · encdr-skia Vulkan · Raw RGBA)"]
+            Gpu["GPU Compute (wgpu) / CPU Fallback\n(BGR565 / Mono / Gray5 · Diff · Dirty Rects)"]
+            Rle["Screen Protocol & NI RLE Compression\n(40-80% Bandwidth Reduction · Blit Packets)"]
+            Sources --> Gpu --> Rle
+        end
+
+        Core["JSON Descriptors & Lifecycle\n(Device Layouts · Hotplug Reconnect · Clean Exit Screensaver)"]
+        Transport["Cross-Platform Transport Layer\n(Direct USB via nusb · OS HID via hidapi · NI Service IPC for Win/macOS)"]
+
+        Transport -->|"Input Reports"| Parser
+        LedEngine -->|"LED / Haptic Reports"| Transport
+        Rle -->|"Compressed Blits"| Transport
+        Core -.-> Transport
     end
 
-    subgraph Encdr["2. Encdr Runtime Framework"]
-        subgraph InputPipeline["Input Path (Zero-Copy & Lock-Free)"]
-            EventChan["Lock-Free Event Channel\n(crossbeam-channel)"]
-            StateEngines["Hardware State Engines\n(Encoders, Pad Velocity/Hysteresis, Jog Platters)"]
-            PacketParser["Data-Driven Packet Parser\n(Bit Unpacking & Normalization)"]
-
-            PacketParser --> StateEngines
-            StateEngines --> EventChan
-        end
-
-        subgraph Registry["Descriptor Registry & Lifecycle"]
-            JsonDescriptors["JSON Device Descriptors\n(Endpoints, Reports, Quirks, LEDs, Screens)"]
-            Hotplug["Hotplug & Lifecycle\n(Auto-Reconnect, Clean Exit Screensaver & LED Clear)"]
-        end
-
-        subgraph OutputPipeline["Output & Display Pipeline"]
-            LedEngine["LED & Feedback Subsystem\n(NI RGB Palette, 7-Segment, Jog Rings, Light Guides, Haptic)"]
-
-            subgraph ScreenPipeline["Screen Pipeline"]
-                EncdrView["encdr-view (Optional)\nOffscreen WebView (HTML/Canvas/SVG)"]
-                EncdrSkia["encdr-skia (Optional)\nSkia 2D Canvas (Vulkan GPU)"]
-                RawPixels["Raw Pixel Buffers (RGBA8888)"]
-                GpuCompute["GPU Compute (wgpu) / CPU Fallback\nFormat Conversion (BGR565 / Mono / Gray5)\nFrame Diffing & Dirty Rect Extraction"]
-                ScreenProto["Screen Protocol & Compression\nNI RLE Compression (40-80% Bandwidth Reduction)\nBulk Blit Packetizer"]
-
-                EncdrView -->|"Snapshot"| GpuCompute
-                EncdrSkia -->|"Render / Readback"| GpuCompute
-                RawPixels --> GpuCompute
-                GpuCompute -->|"Dirty Rects"| ScreenProto
-            end
-        end
-
-        subgraph Transport["Cross-Platform Transport Layer"]
-            UsbTransport["Direct USB (nusb)\nAsync Interrupt & Bulk I/O"]
-            HidTransport["OS HID Fallback (hidapi)\nmacOS & Windows HID Control"]
-            NiService["NI Hardware Service IPC\nWindows Named Pipes / macOS CFMessagePort\n(Coexists with NI Software + Instance Switching)"]
-        end
+    subgraph Hardware["Native Instruments Hardware"]
+        Controls["Controls & Sensors\n(Buttons · Encoders · Pads · Strips)"]
+        Indicators["LEDs & Feedback\n(RGB Pads · Light Guides · Rings · Haptics)"]
+        Displays["Displays\n(Dual BGR565 · Grayscale · OLED)"]
     end
 
-    subgraph Hardware["3. Native Instruments Hardware"]
-        PhysicalInputs["Physical Controls & Sensors\n(Buttons, Encoders, Faders, Velocity Pads, Touchstrips, Platters)"]
-        PhysicalOutputs["LEDs & Feedback\n(Button LEDs, RGB Pads, Light Guides, 7-Segments, Jog Rings, Haptics)"]
-        Displays["Displays\n(Dual BGR565, ST7529 Grayscale, 1-Bit OLED)"]
-    end
+    EventChan -->|"Named Events"| App
+    App -->|"LED / Haptic State"| LedEngine
+    App -->|"HTML · Skia · Pixels"| Sources
 
-    %% Consumer <-> Encdr
-    EventChan -->|"Events via try_recv"| App
-    App -->|"LED / Ring / 7-Seg / Haptic"| LedEngine
-    App -->|"HTML / JS"| EncdrView
-    App -->|"2D Vector Draw"| EncdrSkia
-    App -->|"RGBA Pixels"| RawPixels
-
-    %% Descriptors & Hotplug
-    JsonDescriptors -.->|"Layouts & Encodings"| PacketParser
-    JsonDescriptors -.->|"Endpoints & Levels"| LedEngine
-    JsonDescriptors -.->|"Dimensions & Formats"| GpuCompute
-    Hotplug -.->|"Connect / Disconnect"| Transport
-
-    %% Input flow (Hardware -> Transport -> Input Pipeline)
-    PhysicalInputs -->|"Interrupt IN"| UsbTransport
-    PhysicalInputs -->|"HID Input Reports"| HidTransport
-    UsbTransport --> PacketParser
-    HidTransport --> PacketParser
-
-    %% Output flow (Output Pipeline -> Transport -> Hardware)
-    LedEngine --> UsbTransport
-    LedEngine --> HidTransport
-    ScreenProto -->|"Compressed / Raw Blits"| UsbTransport
-    ScreenProto -->|"Service-Routed Blits"| NiService
-    UsbTransport -->|"Interrupt / Feature Reports"| PhysicalOutputs
-    HidTransport -->|"HID Output Reports"| PhysicalOutputs
-    UsbTransport -->|"USB Bulk OUT"| Displays
-    NiService -->|"NI Service IPC"| Displays
+    Controls -->|"USB / HID"| Transport
+    Transport -->|"USB / HID"| Indicators
+    Transport -->|"USB Bulk / NI Service"| Displays
 ```
 
 ## Documentation
