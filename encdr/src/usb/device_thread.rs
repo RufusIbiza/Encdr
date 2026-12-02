@@ -552,6 +552,24 @@ fn run_device(
     // This runs before the LED and screen threads open their endpoints, since
     // nusb grants each endpoint to one owner at a time.
     for write in &descriptor.quirks.init_writes {
+        if write.feature_report {
+            let target = interfaces
+                .get(&write.interface)
+                .zip(descriptor.interface_by_id(&write.interface));
+            let Some((iface, desc)) = target else {
+                tracing::warn!(
+                    "Init feature report skipped: interface '{}' unavailable",
+                    write.interface
+                );
+                continue;
+            };
+            let data: Vec<u8> = write.data.iter().map(|b| b.0 as u8).collect();
+            match block_on(iface.send_feature_report(&data, usize::from(desc.number))) {
+                Ok(()) => tracing::debug!("Init feature report sent: {:02x?}", data),
+                Err(e) => tracing::warn!("Init feature report failed: {}", e),
+            }
+            continue;
+        }
         let target = interfaces.get(&write.interface).zip(
             descriptor
                 .interface_by_id(&write.interface)
