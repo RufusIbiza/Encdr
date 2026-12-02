@@ -635,10 +635,13 @@ pub struct NiServiceQuirkDesc {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct InitWriteDesc {
-    /// Interface id whose OUT endpoint receives the write.
+    /// Interface id that receives the write.
     pub interface: String,
     /// Bytes to write, e.g. `["0x0b", "0x01", "0x0a", "0x05"]`.
     pub data: Vec<HexU16>,
+    /// Send a HID feature report instead of writing to the OUT endpoint.
+    #[serde(default)]
+    pub feature_report: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
