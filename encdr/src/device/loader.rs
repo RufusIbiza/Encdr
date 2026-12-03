@@ -340,6 +340,34 @@ mod tests {
         assert_eq!(cue_a.command.0, 0x26);
         assert_eq!(cue_a.mask.0, 0x01);
 
+        // Verify mixer 0x82 channel VU meters, offset 72 default, and 0xf3 startup write
+        let mixer_leds = s8.leds.iter().find(|l| l.id == "mixer").expect("mixer LED group missing");
+        assert_eq!(mixer_leds.buffer_size, 73);
+        for (name, expected_offset) in [("meter_c", 0), ("meter_a", 11), ("meter_b", 22), ("meter_d", 33)] {
+            let item = mixer_leds.items.iter().find(|i| i.name() == name).unwrap_or_else(|| panic!("{name} missing"));
+            if let crate::core::descriptor::LedItemDesc::Strip(s) = item {
+                assert_eq!(s.offset, expected_offset);
+                assert_eq!(s.count, 11);
+            } else {
+                panic!("Expected strip LED item for {name}");
+            }
+        }
+        let status = mixer_leds.items.iter().find(|i| i.name() == "mixer_status").expect("mixer_status missing");
+        if let crate::core::descriptor::LedItemDesc::Single(s) = status {
+            assert_eq!(s.offset, 72);
+            assert_eq!(s.default, Some(0x7f));
+        } else {
+            panic!("Expected single LED item for mixer_status");
+        }
+        assert!(
+            s8.quirks.init_writes.iter().any(|w| {
+                w.interface == "control"
+                    && !w.feature_report
+                    && w.data.iter().map(|b| b.0 as u8).collect::<Vec<_>>() == vec![0xf3, 0x01]
+            }),
+            "S8 should send [0xf3, 0x01] startup write on control interface"
+        );
+
         let filter_b = feature_leds.items.get("mixer_filter_on_b").expect("mixer_filter_on_b missing");
         assert_eq!(filter_b.command.0, 0x25);
         assert_eq!(filter_b.mask.0, 0x02);

@@ -282,6 +282,13 @@ flowchart TD
 
 ## Changelog
 
+### v0.9.16 (based on hardware findings contributed by [DavidMrLane](https://github.com/DavidMrLane))
+- **Traktor Kontrol S8 Mixer VU Meters & Startup Unlock (`ni_kontrol_s8.json`)** (building on hardware findings contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#16](https://github.com/RufusIbiza/Encdr/pull/16), corroborated against `NIHardwareService`):
+  - **4× 11-Segment Channel VU Meters**: Added `meter_c` (`offset: 0`), `meter_a` (`offset: 11`), `meter_b` (`offset: 22`), and `meter_d` (`offset: 33`) LED strips to the `mixer` (`0x82`) LED group.
+  - **Mixer Status Byte Default**: Added `mixer_status` at payload offset `72` with `"default": 127` (`0x7f`), matching `NIHardwareService`'s mandatory `0x7f` value on every `0x82` flush.
+  - **Mixer LED Startup Handshake**: Added `[0xf3, 0x01]` to `quirks.init_writes` on the `control` interface to unlock computer control of the mixer LEDs on connect.
+  - Extended `load_builtin_s8_mixer` unit test to verify the meter strips, offset 72 default, and `0xf3` startup write.
+
 ### v0.9.15 (with contributions from [DavidMrLane](https://github.com/DavidMrLane))
 - **HID Feature Report Startup Writes** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#15](https://github.com/RufusIbiza/Encdr/pull/15)):
   - Added an optional `feature_report: bool` flag (`#[serde(default)]`) to `quirks.init_writes` so descriptors can transmit startup HID feature reports (such as the Kontrol S8 `0xf4` startup report) via the existing HID/USB `SET_REPORT` transport rather than an OUT endpoint.

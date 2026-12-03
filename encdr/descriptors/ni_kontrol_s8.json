@@ -370,6 +370,11 @@
       "prefix_byte": "0x82",
       "protocol": "linear_8bit",
       "items": [
+        { "type": "strip",  "name": "meter_c",               "offset": 0,  "count": 11 },
+        { "type": "strip",  "name": "meter_a",               "offset": 11, "count": 11 },
+        { "type": "strip",  "name": "meter_b",               "offset": 22, "count": 11 },
+        { "type": "strip",  "name": "meter_d",               "offset": 33, "count": 11 },
+
         { "type": "single", "name": "mixer_fx_c_1_inactive", "offset": 44 },
         { "type": "single", "name": "mixer_fx_c_2_inactive", "offset": 45 },
         { "type": "single", "name": "mixer_fx_a_1_inactive", "offset": 46 },
@@ -379,7 +384,9 @@
         { "type": "single", "name": "mixer_fx_b_1_inactive", "offset": 50 },
         { "type": "single", "name": "mixer_fx_b_2_inactive", "offset": 51 },
         { "type": "single", "name": "mixer_fx_d_1_inactive", "offset": 52 },
-        { "type": "single", "name": "mixer_fx_d_2_inactive", "offset": 53 }
+        { "type": "single", "name": "mixer_fx_d_2_inactive", "offset": 53 },
+
+        { "type": "single", "name": "mixer_status",          "offset": 72, "default": 127 }
       ]
     }
   ],
@@ -418,6 +425,9 @@
   "quirks": {
     "dual_handle": true,
     "detach_kernel_driver": true,
+    "init_writes": [
+      { "interface": "control", "data": ["0xf3", "0x01"] }
+    ],
     "ni_service": {
       "product_id": "0x1370",
       "screen_interface": "screen"
