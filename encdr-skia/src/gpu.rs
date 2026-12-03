@@ -24,7 +24,15 @@ pub struct VulkanContext {
 impl VulkanContext {
     /// Try to initialize a headless Vulkan context with graphics support.
     pub fn new() -> Result<Self, String> {
-        let entry = unsafe { ash::Entry::load() }
+        let entry = unsafe {
+            let entry = ash::Entry::load();
+            #[cfg(target_os = "macos")]
+            let entry = entry
+                .or_else(|_| ash::Entry::load_from("libMoltenVK.dylib"))
+                .or_else(|_| ash::Entry::load_from("/opt/homebrew/opt/molten-vk/lib/libMoltenVK.dylib"))
+                .or_else(|_| ash::Entry::load_from("/usr/local/opt/molten-vk/lib/libMoltenVK.dylib"));
+            entry
+        }
             .map_err(|e| format!("Failed to load Vulkan library: {e}"))?;
 
         let app_name = std::ffi::CString::new("encdr-skia").unwrap();
@@ -35,7 +43,18 @@ impl VulkanContext {
             .engine_version(ash::vk::make_api_version(0, 1, 0, 0))
             .api_version(ash::vk::API_VERSION_1_1);
 
-        let create_info = ash::vk::InstanceCreateInfo::default().application_info(&app_info);
+        let instance_extensions = unsafe { entry.enumerate_instance_extension_properties(None) }
+            .map_err(|e| format!("Failed to enumerate Vulkan instance extensions: {e}"))?;
+        let portability = instance_extensions.iter().any(|extension| {
+            extension.extension_name_as_c_str().ok() == Some(ash::khr::portability_enumeration::NAME)
+        });
+        let portability_extension = [ash::khr::portability_enumeration::NAME.as_ptr()];
+        let mut create_info = ash::vk::InstanceCreateInfo::default().application_info(&app_info);
+        if portability {
+            create_info = create_info
+                .enabled_extension_names(&portability_extension)
+                .flags(ash::vk::InstanceCreateFlags::ENUMERATE_PORTABILITY_KHR);
+        }
 
         let instance = unsafe { entry.create_instance(&create_info, None) }
             .map_err(|e| format!("Failed to create Vulkan instance: {e}"))?;
@@ -83,8 +102,19 @@ impl VulkanContext {
             .queue_priorities(&queue_priorities);
 
         let queue_infos = [queue_info];
-        let device_create_info =
+        let device_extensions = unsafe { instance.enumerate_device_extension_properties(pdevice) }
+            .map_err(|e| {
+                unsafe { instance.destroy_instance(None) };
+                format!("Failed to enumerate Vulkan device extensions: {e}")
+            })?;
+        let portability_subset = [ash::khr::portability_subset::NAME.as_ptr()];
+        let mut device_create_info =
             ash::vk::DeviceCreateInfo::default().queue_create_infos(&queue_infos);
+        if device_extensions.iter().any(|extension| {
+            extension.extension_name_as_c_str().ok() == Some(ash::khr::portability_subset::NAME)
+        }) {
+            device_create_info = device_create_info.enabled_extension_names(&portability_subset);
+        }
 
         let device = unsafe { instance.create_device(pdevice, &device_create_info, None) }
             .map_err(|e| {
