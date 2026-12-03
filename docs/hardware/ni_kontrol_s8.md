@@ -108,7 +108,7 @@ Split into three prefix groups sent via interrupt out:
 | ------ | ------------ | ----------- | ----------------------------------------------------- |
 | `0x80` | `left_deck`  | 118 bytes   | Left deck LEDs (pads, buttons, touchstrip)            |
 | `0x81` | `right_deck` | 118 bytes   | Right deck LEDs (pads, buttons, touchstrip)           |
-| `0x82` | `mixer`      | 73 bytes    | FX Assign 1 & 2 (C, A, B, D), Snap, Quantize (44–53)  |
+| `0x82` | `mixer`      | 73 bytes    | Channel VU meters `meter_c`/`a`/`b`/`d` (0–43), FX Assign 1 & 2, Snap, Quantize (44–53), `mixer_status` (72, default `0x7f`); unlocked on connect via `[0xf3, 0x01]` |
 
 #### Hardware-tested mixer and deck outputs
 

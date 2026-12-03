@@ -288,6 +288,8 @@ flowchart TD
   - **Mixer Status Byte Default**: Added `mixer_status` at payload offset `72` with `"default": 127` (`0x7f`), matching `NIHardwareService`'s mandatory `0x7f` value on every `0x82` flush.
   - **Mixer LED Startup Handshake**: Added `[0xf3, 0x01]` to `quirks.init_writes` on the `control` interface to unlock computer control of the mixer LEDs on connect.
   - Extended `load_builtin_s8_mixer` unit test to verify the meter strips, offset 72 default, and `0xf3` startup write.
+- **Documentation Updates**:
+  - Documented `quirks.init_writes[].feature_report` in [`docs/api_reference.md`](docs/api_reference.md) and [`docs/usage.md`](docs/usage.md), and updated the `0x82` mixer LED summary table in [`docs/hardware/ni_kontrol_s8.md`](docs/hardware/ni_kontrol_s8.md) to reflect the newly mapped VU meters, `mixer_status` default, and `[0xf3, 0x01]` startup write.
 
 ### v0.9.15 (with contributions from [DavidMrLane](https://github.com/DavidMrLane))
 - **HID Feature Report Startup Writes** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#15](https://github.com/RufusIbiza/Encdr/pull/15)):

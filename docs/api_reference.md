@@ -929,7 +929,7 @@ pub struct NiServiceQuirkDesc {
 | `detach_kernel_driver` | `bool` | Detaches the OS kernel driver (`usbhid` on Linux) before claiming USB interfaces. |
 | `touchstrip` | `Option<TouchstripQuirksDesc>` | Heartbeat byte indices required when updating touchstrip LEDs. |
 | `feature_report_leds` | `Option<FeatureReportLedsQuirkDesc>` | EP0 `SET_REPORT` feature-report LED mapping (e.g. Traktor Kontrol S8 Cue/Filter/Thru LEDs). |
-| `init_writes` | `Vec<InitWriteDesc>` | One-shot raw byte sequences sent on connect after input reads are queued (e.g. Maschine Mk1 init). |
+| `init_writes` | `Vec<InitWriteDesc>` | One-shot byte sequences sent on connect after input reads are queued (e.g. Maschine Mk1 `0x0b` init, Kontrol S8 `[0xf3, 0x01]` mixer unlock). Set `"feature_report": true` on an entry to transmit via HID `SET_REPORT` feature report instead of the interface's OUT endpoint. |
 | `ni_service` | `Option<NiServiceQuirkDesc>` | Enables the NI hardware service screen route on Windows (named pipes) and macOS (`CFMessagePort`s) when the USB screen interface cannot be claimed directly, and tracks instance-button ownership hand-offs (`Encdr::has_control`). |
 
 ### Environment Variables & Cargo Features

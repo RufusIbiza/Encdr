@@ -532,7 +532,7 @@ By default, packets are matched to `input_packets` entries by their length. Devi
 - **LED `prefix`**: a multi-byte header such as `["0x0c", "0x1e"]`, used instead of `prefix_byte`. Each LED group must set exactly one of the two.
 - **Single LED `default`**: a value written on connect (for example, a display backlight).
 - **`quirks.ni_service`**: `{ "product_id": "0x1600", "screen_interface": "screen" }` — when that interface can't be claimed over USB (Windows), draw its screens through the NI hardware service.
-- **`quirks.init_writes`**: raw writes sent once on connect, after reads are queued, e.g. `{ "interface": "control", "data": ["0x0b", "0x01"] }`.
+- **`quirks.init_writes`**: one-shot writes sent on connect, after reads are queued, e.g. `{ "interface": "control", "data": ["0x0b", "0x01"] }`. Add `"feature_report": true` to send the payload as a HID `SET_REPORT` feature report instead of writing to the interface's OUT endpoint.
 - **Screen `protocol`**: controller-specific init and framing (e.g. `{ "type": "ni_st7529", "display": 0 }`). Its transfers are framed by the protocol, so `full_blit` keeps an empty header and footer.
 
 Descriptors are checked when they load, so an LED group without exactly one kind of prefix, an init write without an OUT endpoint, or a byte value over `0xff` is reported as a `Descriptor` error naming the device.
