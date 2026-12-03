@@ -282,6 +282,11 @@ flowchart TD
 
 ## Changelog
 
+### v0.9.18 (contributed by [DavidMrLane](https://github.com/DavidMrLane))
+- **macOS MoltenVK GPU Rendering in `encdr-skia`** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#18](https://github.com/RufusIbiza/Encdr/pull/18)):
+  - Added macOS fallback loading of `libMoltenVK.dylib` (including Apple Silicon `/opt/homebrew` and Intel `/usr/local` Homebrew paths) in `VulkanContext::new()` when the standard Vulkan loader is unavailable.
+  - Enabled `VK_KHR_portability_enumeration` (`ENUMERATE_PORTABILITY_KHR`) and `VK_KHR_portability_subset` extensions when advertised by the Vulkan driver, while preserving automatic CPU rendering fallback if GPU initialization fails.
+
 ### v0.9.17 (contributed by [DavidMrLane](https://github.com/DavidMrLane))
 - **`Encdr::reassert_led` Forced LED Resend** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#17](https://github.com/RufusIbiza/Encdr/pull/17)):
   - Added `Encdr::reassert_led(&self, device_id, name, value)` to queue the matching LED group or HID feature report for resend even when Encdr's cached value is unchanged — useful when hardware toggles an LED independently (such as Traktor Kontrol S8 Direct Thru / standalone mode switches).
