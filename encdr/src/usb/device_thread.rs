@@ -70,7 +70,7 @@ static NUSB_EVENT_THREAD_CHECK: std::sync::Once = std::sync::Once::new();
 
 /// Commands sent from the main thread to a device thread.
 pub enum DeviceCmd {
-    SetLed { name: String, value: LedValue },
+    SetLed { name: String, value: LedValue, force: bool },
     SetLedInGroup { group: String, name: String, value: LedValue },
     SetLedStrip { name: String, values: Vec<u8> },
     SetLedStripInGroup { group: String, name: String, values: Vec<u8> },
@@ -2013,7 +2013,7 @@ fn run_leds(
                         disconnected = true;
                         break;
                     }
-                    DeviceCmd::SetLed { name, value } => {
+                    DeviceCmd::SetLed { name, value, force } => {
                         let mut handled = false;
                         if let Some(ref quirk) = feature_report_leds
                             && let Some(item) = quirk.items.get(&name) {
@@ -2034,7 +2034,7 @@ fn run_leds(
                                 } else {
                                     entry.0 &= !mask_byte;
                                 }
-                                if entry.0 != old_mask {
+                                if force || entry.0 != old_mask {
                                     entry.1 = true;
                                 }
                                 handled = true;
@@ -2042,6 +2042,9 @@ fn run_leds(
                         if !handled {
                             for lb in &mut led_builders {
                                 if lb.set(&name, value) {
+                                    if force {
+                                        lb.invalidate();
+                                    }
                                     break;
                                 }
                             }
