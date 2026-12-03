@@ -345,11 +345,23 @@ impl Encdr {
 
     /// Set an LED on a device by name (matches first LED group containing the name).
     pub fn set_led(&self, device_id: DeviceId, name: &str, value: LedValue) {
+        self.write_led(device_id, name, value, false);
+    }
+
+    /// Set an LED and queue its report for resend even if the cached value is unchanged.
+    ///
+    /// Use this when the controller may have changed the LED independently.
+    pub fn reassert_led(&self, device_id: DeviceId, name: &str, value: LedValue) {
+        self.write_led(device_id, name, value, true);
+    }
+
+    fn write_led(&self, device_id: DeviceId, name: &str, value: LedValue, force: bool) {
         if let Some(handle) = self.devices.read().unwrap().get(&device_id)
             && handle.is_connected() {
                 handle.send(DeviceCmd::SetLed {
                     name: name.to_string(),
                     value,
+                    force,
                 });
             }
     }
