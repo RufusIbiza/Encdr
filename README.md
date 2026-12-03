@@ -282,7 +282,13 @@ flowchart TD
 
 ## Changelog
 
-### Unreleased
+### v0.9.15 (with contributions from [DavidMrLane](https://github.com/DavidMrLane))
+- **HID Feature Report Startup Writes** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#15](https://github.com/RufusIbiza/Encdr/pull/15)):
+  - Added an optional `feature_report: bool` flag (`#[serde(default)]`) to `quirks.init_writes` so descriptors can transmit startup HID feature reports (such as the Kontrol S8 `0xf4` startup report) via the existing HID/USB `SET_REPORT` transport rather than an OUT endpoint.
+- **`FontMgr` Re-export in `encdr-skia`** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#14](https://github.com/RufusIbiza/Encdr/pull/14)):
+  - Re-exported `skia_safe::FontMgr` alongside `Font`, `FontStyle`, and `Typeface` so downstream consumers can look up system fonts directly through `encdr-skia`.
+- **Kontrol S8 Hardware-Tested Meter & LED Documentation** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#16](https://github.com/RufusIbiza/Encdr/pull/16)):
+  - Documented hardware-verified Kontrol S8 mixer `0x82` short-report channel VU meter ranges (C `0–10`, A `11–21`, B `22–32`, D `33–43`), mixer button LED offsets (`44–53`), deck FX offsets (`24–28`), and loop encoder ring offsets (`60–67`) in [`docs/hardware/ni_kontrol_s8.md`](docs/hardware/ni_kontrol_s8.md).
 - **Maschine Mk3 4D Encoder Direction LED Levels**: `encoder_up`, `encoder_left`, `encoder_right` and `encoder_down` follow the same colour and brightness sequence as `sampling` across bytes 0–127, so `ni_maschine_mk3.json` now sets `backlight_value` 69, `dim_value` 70 and `bright_value` 71 on them. `LedValue::Dim` was previously darker than `LedValue::Backlight` on these LEDs.
 - **NI LED Colour Palette Reference**: Added [`docs/ni_palette.md`](docs/ni_palette.md), listing every palette byte with its colour name, RGB match and measured appearance. Corrected the colour ID list in the API reference and the magenta ID in the Mk3 hardware doc.
 
