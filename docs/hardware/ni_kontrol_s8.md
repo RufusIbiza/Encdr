@@ -110,6 +110,23 @@ Split into three prefix groups sent via interrupt out:
 | `0x81` | `right_deck` | 118 bytes   | Right deck LEDs (pads, buttons, touchstrip)           |
 | `0x82` | `mixer`      | 73 bytes    | FX Assign 1 & 2 (C, A, B, D), Snap, Quantize (44–53)  |
 
+#### Hardware-tested mixer and deck outputs
+
+Traktor captures contained 74-byte mixer output reports: report ID `0x82` followed by 73 payload bytes. The tests sent `[0xf3, 0x01]` before replaying the mixer reports. Offsets below are zero-based within the payload, so payload offset 0 is wire byte 1.
+
+| Channel | 11-segment payload range | Segments lit in captured replay |
+| ------- | ------------------------ | ------------------------------- |
+| C       | 0–10                     | 0–7                             |
+| A       | 11–21                    | 11–18                           |
+| B       | 22–32                    | 22–32                           |
+| D       | 33–43                    | 33–41                           |
+
+The bridge drove A and B with live djay feedback using the same short report, with `0x7f` for lit segments, zero for unlit segments, and `0x7f` at payload offset 72. C and D were verified by replay. The replay tests did not exercise the top segments of C and D.
+
+In separate mixer button tests, a 309-byte `0x82` report on macOS OS HID drove Snap after the same setup. One-at-a-time tests identified C FX at 44–45, A FX at 46–47, Snap at 48, Quantize at 49, and B FX at 50–51. Clearing offsets 52–53 extinguished both D FX LEDs. Their individual left/right order was not tested. The long report test verified button LEDs, while the working meter tests used the short report.
+
+On both deck reports (`0x80` and `0x81`), one-at-a-time tests verified FX Select and FX 1–4 at payload offsets 24–28 and the loop encoder rings at 60–67 (white at 60–63, blue at 64–67).
+
 ### 2. Feature Report / Control Transfer LEDs (`0xF4`, EP0 Interface 5)
 
 Due to the S8's standalone mixer architecture, Cue/PFL, Filter ON, and Direct Thru LEDs do not use the interrupt OUT buffer. Instead, they are sent via EP0 USB Control Transfer (`SET_REPORT`, `wValue=0x03F4`, `wIndex=5`):
