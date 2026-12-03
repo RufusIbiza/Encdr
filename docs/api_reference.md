@@ -132,6 +132,13 @@ encdr.set_led(device_id, "play", LedValue::Single(255));
 encdr.set_led(device_id, "pad_1", LedValue::Rgb { r: 255, g: 0, b: 0 });
 ```
 
+#### `pub fn reassert_led(&self, device_id: DeviceId, name: &str, value: LedValue)`
+Sets an LED and forces its matching LED group or HID feature report to be resent even if Encdr's cached value is unchanged. Useful when the hardware can alter an LED independently of Encdr's state cache (e.g., switching a Traktor Kontrol S8 channel between software control and Direct Thru). Repeated `set_led` calls continue to suppress identical writes.
+
+```rust
+encdr.reassert_led(device_id, "mixer_direct_thru_a", LedValue::Bright);
+```
+
 #### `pub fn set_led_in_group(&self, device_id: DeviceId, group: &str, name: &str, value: LedValue)`
 Targeted LED update specifying both the report/buffer group and control name. Essential for controllers with overlapping names across separate USB output reports (such as Maschine Studio or Traktor Kontrol S4 Mk3).
 

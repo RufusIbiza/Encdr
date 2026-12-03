@@ -282,6 +282,12 @@ flowchart TD
 
 ## Changelog
 
+### v0.9.17 (contributed by [DavidMrLane](https://github.com/DavidMrLane))
+- **`Encdr::reassert_led` Forced LED Resend** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#17](https://github.com/RufusIbiza/Encdr/pull/17)):
+  - Added `Encdr::reassert_led(&self, device_id, name, value)` to queue the matching LED group or HID feature report for resend even when Encdr's cached value is unchanged — useful when hardware toggles an LED independently (such as Traktor Kontrol S8 Direct Thru / standalone mode switches).
+  - Preserved duplicate-write suppression for standard `set_led` calls.
+  - Documented `reassert_led` in [`docs/api_reference.md`](docs/api_reference.md).
+
 ### v0.9.16 (based on hardware findings contributed by [DavidMrLane](https://github.com/DavidMrLane))
 - **Traktor Kontrol S8 Mixer VU Meters & Startup Unlock (`ni_kontrol_s8.json`)** (building on hardware findings contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#16](https://github.com/RufusIbiza/Encdr/pull/16), corroborated against `NIHardwareService`):
   - **4× 11-Segment Channel VU Meters**: Added `meter_c` (`offset: 0`), `meter_a` (`offset: 11`), `meter_b` (`offset: 22`), and `meter_d` (`offset: 33`) LED strips to the `mixer` (`0x82`) LED group.
