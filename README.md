@@ -100,6 +100,7 @@ Awesome! Please share it with the community by posting in the ['Show and Tell'](
 - **[encdr-maschine-bitwig](https://github.com/RufusIbiza/encdr-maschine-bitwig)** - A Bitwig Studio controller script for the Maschine Mk3. My hope is to eventually implement as many of the exposed functions of Bitwig as possible.
 - **[S4MK3-HID-MIDI-Bridge](https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE)** - Native Instruments S4MK3 HID → MIDI Bridge. Allows use of the S4 mk3 in other DJ software, and comes with a mapping for Algoriddim DJay. 
 - **[MaschineDoom](https://github.com/RufusIbiza/MaschineDoom)** - Made so that the answer to the age-old question "can it run Doom" is an emphatic YES.
+- **[s8-djay-bridge](https://github.com/DavidMrLane/s8-djay-bridge)** - A macOS background app that brings Traktor Kontrol S8 screens and VU meters to Algoriddim djay Pro, with full display support, live waveforms, library browsing, and Neural Mix stems.
 
 ## Quick Start
 
