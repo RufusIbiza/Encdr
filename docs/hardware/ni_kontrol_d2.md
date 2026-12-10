@@ -208,18 +208,19 @@ The D2's LED buffer is 122 bytes, sent on the control interface interrupt out en
 
 ### RGB Pad LEDs (8)
 
-Each pad has an RGB LED with independent red, green, blue channels (0-255).
+Each pad has an RGB LED with independent red, green, blue channels (0-255), stored in that order (three consecutive bytes per pad).
+Verified on a physical D2: commanding pads 1-4 to red, green, blue and white through `LedValue::Rgb` lit them red, green, blue and white.
 
 | Name    | R Offset | G Offset | B Offset |
 | ------- | -------- | -------- | -------- |
-| `pad_1` | 2        | 1        | 0        |
-| `pad_2` | 5        | 4        | 3        |
-| `pad_3` | 8        | 7        | 6        |
-| `pad_4` | 11       | 10       | 9        |
-| `pad_5` | 14       | 13       | 12       |
-| `pad_6` | 17       | 16       | 15       |
-| `pad_7` | 20       | 19       | 18       |
-| `pad_8` | 23       | 22       | 21       |
+| `pad_1` | 0        | 1        | 2        |
+| `pad_2` | 3        | 4        | 5        |
+| `pad_3` | 6        | 7        | 8        |
+| `pad_4` | 9        | 10       | 11       |
+| `pad_5` | 12       | 13       | 14       |
+| `pad_6` | 15       | 16       | 17       |
+| `pad_7` | 18       | 19       | 20       |
+| `pad_8` | 21       | 22       | 23       |
 
 Set with `LedValue::Rgb { r, g, b }`.
 

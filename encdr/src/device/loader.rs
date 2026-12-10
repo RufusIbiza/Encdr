@@ -207,6 +207,30 @@ mod tests {
         assert_eq!(ni_service.screen_interface, "screen");
     }
 
+    /// The D2's pad LEDs are stored red, green, blue (three consecutive bytes per pad from offset 0).
+    /// Checked on a physical D2 by commanding pads 1-4 to red, green, blue and white through `LedValue::Rgb`:
+    /// they lit red, green, blue and white.
+    #[test]
+    fn d2_pad_leds_are_rgb_order() {
+        let mut reg = DescriptorRegistry::new();
+        reg.load_builtins().unwrap();
+
+        let desc = reg.find(0x17cc, 0x1400).expect("D2 not found");
+        let mut seen = 0;
+        for group in &desc.leds {
+            for item in &group.items {
+                if let crate::core::descriptor::LedItemDesc::Rgb(rgb) = item
+                    && let Some(n) = rgb.name.strip_prefix("pad_").and_then(|n| n.parse::<usize>().ok())
+                {
+                    let base = (n - 1) * 3;
+                    assert_eq!((rgb.offsets.r, rgb.offsets.g, rgb.offsets.b), (base, base + 1, base + 2), "{}", rgb.name);
+                    seen += 1;
+                }
+            }
+        }
+        assert_eq!(seen, 8, "expected 8 RGB pads");
+    }
+
     #[test]
     fn load_builtin_mk3() {
         let mut reg = DescriptorRegistry::new();
