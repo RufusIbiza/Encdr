@@ -282,6 +282,11 @@ flowchart TD
 
 ## Changelog
 
+### v0.9.19 (contributed by [aleixjf](https://github.com/aleixjf))
+- **Traktor Kontrol D2 Pad RGB Channel Order Fix** (contributed by [@aleixjf](https://github.com/aleixjf) in [#20](https://github.com/RufusIbiza/Encdr/pull/20)):
+  - Corrected `pad_1`–`pad_8` LED offsets in `encdr/descriptors/ni_kontrol_d2.json` from BGR (`r: 2, g: 1, b: 0`) to RGB (`r: 0, g: 1, b: 2`, `+3` per pad), fixing swapped red and blue channels on physical D2 hardware.
+  - Updated the RGB pad offset table in [`docs/hardware/ni_kontrol_d2.md`](docs/hardware/ni_kontrol_d2.md) and added regression test `d2_pad_leds_are_rgb_order`.
+
 ### v0.9.18 (contributed by [DavidMrLane](https://github.com/DavidMrLane))
 - **macOS MoltenVK GPU Rendering in `encdr-skia`** (contributed by [@DavidMrLane](https://github.com/DavidMrLane) in [#18](https://github.com/RufusIbiza/Encdr/pull/18)):
   - Added macOS fallback loading of `libMoltenVK.dylib` (including Apple Silicon `/opt/homebrew` and Intel `/usr/local` Homebrew paths) in `VulkanContext::new()` when the standard Vulkan loader is unavailable.
